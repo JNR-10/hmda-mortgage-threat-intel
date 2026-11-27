@@ -4,7 +4,7 @@
 PYTHON ?= .venv/bin/python
 PIP ?= .venv/bin/pip
 
-.PHONY: setup lint test data-check smoke baseline privacy fairness fairness-hmda xai xai-hmda robustness robustness-hmda residual-update all profile handoff-sync hmda-closeout
+.PHONY: setup lint test data-check smoke baseline privacy fairness fairness-hmda xai xai-hmda robustness robustness-hmda residual-update demo demo-export demo-probes all profile handoff-sync hmda-closeout
 
 setup:
 	python3.11 -m venv .venv
@@ -63,6 +63,15 @@ robustness-hmda:
 
 residual-update:
 	$(PYTHON) -m mortgage_threat_intel.cli residual-update --register reports/threat_register.yaml --output reports/threat_register_residual.yaml
+
+demo:
+	$(PYTHON) -m mortgage_threat_intel.cli demo
+
+demo-export:
+	$(PYTHON) -m mortgage_threat_intel.cli demo --export outputs/demo/threat_intel_demo.html
+
+demo-probes:
+	$(PYTHON) -m mortgage_threat_intel.cli demo --run-probes
 
 all: smoke fairness xai robustness residual-update
 	@echo "Synthetic Krati+Jainil smoke sequence complete (no HMDA required)."

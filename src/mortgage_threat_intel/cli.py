@@ -173,6 +173,31 @@ def _cmd_residual_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_demo(args: argparse.Namespace) -> int:
+    from mortgage_threat_intel.demo.guards import PROBE_SPECS, run_guard_probe
+    from mortgage_threat_intel.demo.render import export_demo_html
+    from mortgage_threat_intel.demo.server import serve_demo
+
+    if args.run_probes:
+        print("=== AI Threat Intelligence: Live Protection Guards (Synthetic/Config) ===")
+        for spec in PROBE_SPECS:
+            res = run_guard_probe(spec["id"])
+            print(
+                f"\n[{res['status']}] {spec['title']} ({spec['risk_link']}, {res['elapsed_ms']}ms)"
+            )
+            for line in res["lines"]:
+                print(f"  {line}")
+        return 0
+
+    if args.export:
+        out = export_demo_html(Path(args.export))
+        print(f"demo export OK -> {out}")
+        return 0
+
+    serve_demo(host=args.host, port=args.port, open_browser=not args.no_browser)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mortgage-threat-intel",
@@ -286,6 +311,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_res.add_argument("--outputs-root", default="outputs")
     p_res.add_argument("--handoff-root", default="reports/handoff")
     p_res.set_defaults(func=_cmd_residual_update)
+
+    p_demo = sub.add_parser(
+        "demo",
+        help="Launch interactive Threat Intelligence walkthrough or export standalone HTML",
+    )
+    p_demo.add_argument("--host", default="127.0.0.1", help="Localhost bind address")
+    p_demo.add_argument("--port", type=int, default=8765, help="Local HTTP port")
+    p_demo.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
+    p_demo.add_argument(
+        "--export",
+        default="",
+        help="Write a self-contained offline HTML demo to this path and exit",
+    )
+    p_demo.add_argument(
+        "--run-probes",
+        action="store_true",
+        help="Run all live AI threat-protection guards in the terminal and exit",
+    )
+    p_demo.set_defaults(func=_cmd_demo)
 
     p_ver = sub.add_parser("version", help="Print package version")
     p_ver.set_defaults(func=_cmd_version)

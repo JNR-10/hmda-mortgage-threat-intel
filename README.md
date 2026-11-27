@@ -86,6 +86,9 @@ make fairness      # synthetic HGB fairness + mitigations (K-02/K-03)
 make xai           # synthetic TreeSHAP stability/faithfulness (K-04)
 make robustness    # synthetic missingness + sealed temporal path (K-05)
 make residual-update  # update threat-register residuals from aggregates (K-06)
+make demo          # launch interactive local AI Threat Intelligence demo (127.0.0.1:8765)
+make demo-export   # export standalone offline HTML demo to outputs/demo/
+make demo-probes   # run all 6 live AI threat-protection code guards in terminal
 make all           # synthetic smoke + fairness + xai + robustness + residual-update
 make fairness-hmda xai-hmda robustness-hmda  # real HMDA (local LAR)
 make hmda-closeout # real baseline→privacy→fairness→xai→robustness(2025)→handoff→residual
