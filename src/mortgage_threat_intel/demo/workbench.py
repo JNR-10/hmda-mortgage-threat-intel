@@ -87,7 +87,7 @@ PIPELINE_STAGES: list[dict[str, str]] = [
         "id": "xai",
         "title": "5. Multi-Seed TreeSHAP Audit",
         "risk_link": "R6 Auditability",
-        "summary": "Runs 3-seed Top-5 stability Jaccard + ablation faithfulness + synthetic waterfall.",
+        "summary": "Runs 3-seed Top-5 stability Jaccard + ablation faithfulness (aggregate only; no per-row explanation).",
         "est": "~2–3s",
     },
     {
@@ -502,7 +502,7 @@ def run_pipeline_stage(
             f"[RUN ] run_id={run_id} (TreeSHAP 3-seed audit on HGB)",
             f"[PASS] Top-5 Stability Jaccard across seeds {r['seeds']}: {r['stability']['mean_pairwise_jaccard']:.4f}",
             f"[PASS] Faithfulness mean ratio (top vs random ablation): {r['faithfulness_mean_ratio']:.2f}x",
-            f"[PASS] Local illustration record_label={r['synthetic_local_illustration']['record_label']} (zero real rows)",
+            "[PASS] No per-row explanation emitted by the aggregate pipeline (zero real rows).",
         ]
         summary = {
             "jaccard": r["stability"]["mean_pairwise_jaccard"],

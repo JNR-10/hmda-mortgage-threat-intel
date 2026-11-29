@@ -17,9 +17,9 @@ def test_xai_synthetic_aggregate(tmp_path: Path):
     assert payload["row_level_outputs"] is False
     assert payload["manifest"]["used_2025"] is False
     assert "stability" in payload["results"]
-    illust = payload["results"]["synthetic_local_illustration"]
-    assert illust is not None
-    assert "SYNTHETIC" in illust["record_label"]
+    # No per-row explanation is published, synthetic or otherwise.
+    assert payload["results"]["synthetic_local_illustration"] is None
+    assert "local_illustration_note" in payload["results"]
 
 
 def test_robustness_synthetic_keeps_2025_sealed(tmp_path: Path):

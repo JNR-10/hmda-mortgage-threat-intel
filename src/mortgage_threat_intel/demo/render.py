@@ -307,6 +307,19 @@ _HTML_TEMPLATE = r"""<!DOCTYPE html>
   /* Risk Matrix */
   .matrix-layout { display: grid; grid-template-columns: 280px 1fr; gap: 24px; align-items: start; }
   @media (max-width: 820px) { .matrix-layout { grid-template-columns: 1fr; } }
+.flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.flow-step { flex: 1; min-width: 160px; border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface); }
+.flow-n { width: 24px; height: 24px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.flow-t { font-weight: 600; margin-top: 8px; font-size: 14px; }
+.flow-s { color: var(--muted); font-size: 12px; margin-top: 4px; line-height: 1.4; }
+.flow-arrow { align-self: center; color: var(--muted); font-size: 22px; }
+.ev-key-row { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0 12px; font-size: 12px; color: var(--muted); }
+.ev-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.ev-row { display: grid; grid-template-columns: 230px 1fr 40px; gap: 12px; align-items: center; margin: 8px 0; }
+.ev-track { background: var(--subtle); border-radius: 5px; height: 22px; }
+.ev-fill { display: flex; height: 22px; border-radius: 5px; overflow: hidden; min-width: 2px; }
+.ev-seg { color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; font-family: ui-monospace, monospace; }
+.ev-total { font-family: ui-monospace, monospace; text-align: right; font-size: 12px; }
   .heatmap { display: grid; grid-template-columns: 24px repeat(5, 1fr); gap: 4px; }
   .hm-axis { display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); font-weight: 600; }
   .hm-cell {
@@ -531,7 +544,7 @@ window.DEMO_PAYLOAD = __DEMO_PAYLOAD__;
       title: "Explanation Reliability, Input Stress & 2025 Drift",
       subtitle: "Auditing TreeSHAP stability/faithfulness with a synthetic-only waterfall, alongside 10% missingness stress and the post-freeze 2025 temporal evaluation.",
       notes: [
-        "TreeSHAP top-5 features achieve 1.000 Jaccard stability across 3 seeds and a 16.96x ablation faithfulness ratio. Local waterfall uses SYNTHETIC_HMDA_LIKE_RECORD only.",
+        "TreeSHAP top-5 features achieve 1.000 Jaccard stability across 3 seeds and a 16.96x ablation faithfulness ratio. No row-level explanation is published here; local waterfalls appear only in the Live Workbench sandbox on a synthetic record.",
         "Controlled 10% missingness drops AUROC -0.0322 (R2), whereas post-freeze 2025 temporal shift (100k rows) moves AUROC only -0.0084 with max |SMD| = 0.114 (R5)."
       ]
     },
@@ -721,6 +734,27 @@ window.DEMO_PAYLOAD = __DEMO_PAYLOAD__;
       .sort((a, b) => b[1] - a[1])
       .map(([k, v]) => ({ label: k, value: v, display: fmtPct(v, 1), color: v > 0.25 ? "#b54708" : "#1d4ed8" }));
 
+    const cfgBase = CFG.base || {};
+    const maxRows = Number((cfgBase.sampling || {}).max_rows_per_year || 100000);
+    const nonMemberFrac = Number((cfgBase.mia || {}).non_member_fraction || 0.2);
+    const trainRows = Math.round(maxRows * (1 - nonMemberFrac));
+    const miaRows = maxRows - trainRows;
+    const flowSteps = [
+      { t: "HMDA public files", s: "2023 · 2024 · 2025 public-use loan-level data" },
+      { t: "Cap & split", s: `≤ ${fmtInt(maxRows)} rows per year · ${Math.round((1 - nonMemberFrac) * 100)}% train / ${Math.round(nonMemberFrac * 100)}% MIA` },
+      { t: "Three models", s: "LR reference · HGB audit · DP-SGD MLP" },
+      { t: "Audits", s: "Utility · privacy · fairness · TreeSHAP · stress" },
+      { t: "Threat register", s: `${risks.length} risks · residual updated after evidence` },
+    ];
+    const flowHtml = `<div class="flow">${flowSteps.map((s, i) => `
+          <div class="flow-step"><div class="flow-n">${i + 1}</div><div class="flow-t">${esc(s.t)}</div><div class="flow-s">${esc(s.s)}</div></div>${i < flowSteps.length - 1 ? `<div class="flow-arrow">→</div>` : ""}`).join("")}</div>`;
+    const sampleBars = [
+      { label: "2023 training members", value: trainRows, display: fmtInt(trainRows), color: "#1d4ed8" },
+      { label: "2023 MIA non-members", value: miaRows, display: fmtInt(miaRows), color: "#98a2b3" },
+      { label: "2024 validation", value: maxRows, display: fmtInt(maxRows), color: "#067647" },
+      { label: "2025 temporal holdout", value: maxRows, display: fmtInt(maxRows), color: "#b54708" },
+    ];
+
     return `
       <div class="metrics-row">
         <div class="metric-cell">
@@ -743,6 +777,19 @@ window.DEMO_PAYLOAD = __DEMO_PAYLOAD__;
           <div class="metric-value">${risks.filter(r => r.evidence_status === "measured").length} / ${risks.length}</div>
           <div class="metric-sub">Measured · 1 honestly untested (R3)</div>
         </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head"><h2>The Project in One Picture</h2><span class="tag tag-accent">Read left → right</span></div>
+        <p class="section-desc">A public-HMDA model that predicts reported historical mortgage outcomes, then audits it against threats. It is not a lending tool, not creditworthiness, and not a Desktop Underwriter evaluation.</p>
+        ${flowHtml}
+      </div>
+
+      <div class="section">
+        <div class="section-head"><h2>Sample Sizes by Role</h2></div>
+        <p class="section-desc">Deterministic uniform samples, capped per year. 2023 is split into training members and disjoint MIA non-members. 2025 is used once, after the joint protocol freeze.</p>
+        ${svgBars(sampleBars, { width: 720, labelW: 210, maxVal: maxRows, rightPad: 110 })}
+        <div class="source-line">configs/base.yaml · sampling.max_rows_per_year · mia.non_member_fraction</div>
       </div>
 
       <div class="grid-2">
@@ -822,7 +869,44 @@ window.DEMO_PAYLOAD = __DEMO_PAYLOAD__;
     const evAll = bundle.evidence_inventory || [];
     const evFiltered = evidenceKind === "all" ? evAll : evAll.filter(e => e.kind === evidenceKind);
 
+    const kindOrder = [
+      ["public_claim", "Public claim", "#98a2b3"],
+      ["project_observation", "Project observation", "#1d4ed8"],
+      ["hypothesis", "Hypothesis", "#b54708"],
+      ["untested", "Untested", "#b42318"],
+    ];
+    const allEvidence = bundle.evidence_inventory || [];
+    const evRows = risks.map(r => {
+      const rid = r.risk_id.split("_")[0];
+      const mine = allEvidence.filter(e =>
+        String(e.supports_risk_ids || "").split(/[;,|\s]+/).some(x => x && x.split("_")[0] === rid)
+      );
+      const counts = Object.fromEntries(kindOrder.map(([k]) => [k, mine.filter(e => e.kind === k).length]));
+      return { rid, title: r.title, counts, total: mine.length };
+    });
+    const maxTotal = Math.max(1, ...evRows.map(r => r.total));
+    const evBars = evRows.map(r => `
+      <div class="ev-row">
+        <div class="ev-label"><strong>${esc(r.rid)}</strong> <span class="muted">${esc(r.title)}</span></div>
+        <div class="ev-track">
+          <div class="ev-fill" style="width:${((100 * r.total) / maxTotal).toFixed(1)}%">
+            ${kindOrder.map(([k, , c]) => r.counts[k] ? `<div class="ev-seg" title="${esc(k)}: ${r.counts[k]}" style="flex:${r.counts[k]};background:${c}">${r.counts[k]}</div>` : "").join("")}
+          </div>
+        </div>
+        <div class="ev-total">${r.total}</div>
+      </div>`).join("");
+    const evKey = kindOrder.map(([, lbl, c]) => `<span class="ev-key"><i style="background:${c}"></i>${esc(lbl)}</span>`).join("");
+    const evSectionHtml = `
+      <div class="section">
+        <div class="section-head"><h2>Evidence Behind Each Risk</h2><span class="tag tag-accent">Counts from the evidence inventory</span></div>
+        <p class="section-desc">Each bar counts evidence items that support a risk, colored by kind. Untested segments are claims we have not measured. They are not evidence of safety.</p>
+        <div class="ev-key-row">${evKey}</div>
+        ${evBars}
+        <div class="source-line">reports/evidence_inventory.csv · supports_risk_ids</div>
+      </div>`;
+
     return `
+      ${evSectionHtml}
       <div class="section">
         <div class="section-head">
           <h2>5×5 Risk Matrix &amp; Register</h2>
@@ -1110,9 +1194,14 @@ window.DEMO_PAYLOAD = __DEMO_PAYLOAD__;
         </div>
 
         <div class="section">
-          <div class="section-head"><h2>Local TreeSHAP Illustration</h2><span class="tag tag-warn">${esc(synth.record_label || "SYNTHETIC_HMDA_LIKE_RECORD")}</span></div>
-          <p class="section-desc">Base E[f(x)] = <code>${fmt(synth.expected_value, 3)}</code>. Real applicant rows are never explained or published.</p>
-          ${svgSignedBars(synthTop.map(c => ({ label: c.feature, value: Number(c.shap) })), { width: 480 })}
+          <div class="section-head"><h2>Local TreeSHAP Illustration</h2><span class="tag tag-warn">${esc(synthTop.length ? (synth.record_label || "SYNTHETIC_HMDA_LIKE_RECORD") : "Not published")}</span></div>
+          ${synthTop.length ? `
+            <p class="section-desc">Base E[f(x)] = <code>${fmt(synth.expected_value, 3)}</code>. Real applicant rows are never explained or published.</p>
+            ${svgSignedBars(synthTop.map(c => ({ label: c.feature, value: Number(c.shap) })), { width: 480 })}
+          ` : `
+            <p class="section-desc">The aggregate pipeline publishes no per-row explanation. Real applicant rows are never explained or published.</p>
+            <div class="note-box">For a local TreeSHAP waterfall, use <strong>Live Workbench → Synthetic Audit Sandbox</strong> (live server) and score a synthetic HMDA-like record.</div>
+          `}
           <div class="source-line">reports/handoff/xai_latest.json · run ${esc(String(x.manifest?.run_id || "").slice(0, 8))} · row_level_outputs=false</div>
         </div>
       </div>

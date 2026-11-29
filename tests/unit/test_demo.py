@@ -39,7 +39,9 @@ def test_load_demo_bundle_contains_aggregates_and_no_local_paths() -> None:
 
     raw = json.dumps(bundle)
     assert "/Users/" not in raw
-    assert "SYNTHETIC_HMDA_LIKE_RECORD" in raw
+    # No per-row explanation may reach the bundle (served by /api/bundle).
+    assert bundle["handoff"]["xai"]["results"]["synthetic_local_illustration"] is None
+    assert '"contributions"' not in raw
 
 
 def test_render_and_export_demo_html(tmp_path: Path) -> None:
@@ -207,3 +209,12 @@ def test_workbench_pipeline_stage_smoke_and_residual() -> None:
 
     with pytest.raises(KeyError):
         run_pipeline_stage("rm_rf_not_allowed")
+
+
+def test_workbench_xai_stage_emits_no_row_level_explanation() -> None:
+    pytest.importorskip("shap")
+    xai = run_pipeline_stage("xai")
+    assert xai["status"] == "COMPLETED"
+    log = "\n".join(xai["lines"]) if "lines" in xai else json.dumps(xai)
+    assert "No per-row explanation" in log
+    assert '"contributions"' not in json.dumps(xai)

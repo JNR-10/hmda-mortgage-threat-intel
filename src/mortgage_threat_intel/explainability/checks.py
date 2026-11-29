@@ -116,7 +116,6 @@ def multi_seed_shap_stability(
     rankings: list[list[int]] = []
     global_tables: list[list[dict[str, Any]]] = []
     faithfulness_runs: list[dict[str, Any]] = []
-    local_example: dict[str, Any] | None = None
 
     X_explain, _ = select_explain_rows(X_eval, max_rows=explain_max, seed=seeds[0])
     background = select_background(X_train, max_rows=background_max, seed=seeds[0])
@@ -132,16 +131,6 @@ def multi_seed_shap_stability(
         global_tables.append(shap_out["global_ranking"])
         faith = faithfulness_ablation(model, X_explain, top_feature_indices=top_idx, seed=seed)
         faithfulness_runs.append(faith)
-        if local_example is None and shap_out["shap_values"].shape[0] > 0:
-            from mortgage_threat_intel.explainability.attribution import (
-                synthetic_local_illustration,
-            )
-
-            local_example = synthetic_local_illustration(
-                shap_out["shap_values"][0],
-                feature_names,
-                expected_value=shap_out["expected_value"],
-            )
 
     stability = top_k_stability(rankings, k=top_k)
     return {
@@ -165,7 +154,13 @@ def multi_seed_shap_stability(
             else float("nan")
         ),
         "global_ranking_seed0": global_tables[0] if global_tables else [],
-        "synthetic_local_illustration": local_example,
+        # No per-row explanation is published. A local illustration must be built from a
+        # synthetic HMDA-like record outside this aggregate pipeline.
+        "synthetic_local_illustration": None,
+        "local_illustration_note": (
+            "Removed: an earlier build derived this illustration from a real validation row. "
+            "Publish only a synthetic HMDA-like record."
+        ),
         "aggregate_only": True,
         "row_level_outputs": False,
     }
